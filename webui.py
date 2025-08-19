@@ -19,10 +19,6 @@ from core.subtitle_edit import (
     save_and_refresh_subtitle,
 )
 
-# 创建临时目录用于存储上传的文件
-TEMP_DIR = os.path.join(current_dir, "temp")
-os.makedirs(TEMP_DIR, exist_ok=True)
-
 import threading
 import time
 
