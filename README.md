@@ -63,7 +63,15 @@
    python api_cosyvoice.py
    ```
    注意是另一个终端，因为要同时运行CosyVoice和sayagain两个服务
-5. **启动应用**
+
+5. **下载模型文件**
+   在sayagain这个conda虚拟环境下启动应用
+   ```bash
+   # 下载模型文件
+   python download_models.py
+   ```
+
+6. **启动应用**
    在sayagain这个conda虚拟环境下启动应用
    ```bash
    # 启动Web界面
@@ -73,7 +81,13 @@
 ## 🎯 使用指南
 
 ### 3. Web界面操作
-访问 `http://localhost:7860` 使用可视化界面
+访问 `http://localhost:7860` 使用可视化界面，如下图
+
+![主界面.png](images/主界面.png)
+
+高级设置
+
+![高级设置.png](images/高级设置.png)
 
 ## 📞 联系信息
 
