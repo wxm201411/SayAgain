@@ -85,7 +85,7 @@ def generate_subtitle_step(
     print("prompt_text: ", prompt_text)
     
     # 保存prompt_text到缓存文件，供后续步骤使用
-    prompt_text_file = os.path.join(cache_dir, "prompt_text.txt")
+    prompt_text_file = os.path.join(cache_dir, "reference.txt")
     with open(prompt_text_file, "w", encoding="utf-8") as f:
         f.write(prompt_text)
     

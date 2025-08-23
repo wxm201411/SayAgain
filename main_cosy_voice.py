@@ -5,6 +5,8 @@ import logging
 import requests
 import numpy as np
 import torchaudio
+import subprocess
+import sys
 from typing import List, Dict, Any
 
 api_url = "http://localhost:50000"
@@ -223,11 +225,117 @@ def batch_inference_api(texts: List[str], prompt_text: str, prompt_wav_path: str
     return saved_files
 
 
-def process_cosy_voice(
-    srt_file, project_path, reference_audio_file, prompt_text
-):
+def process_cosy_voice_cmd(project_path):
     """
-    CosyVoice 语音合成处理函数 - 使用zero-shot API调用
+    CosyVoice 语音合成处理函数 - 使用命令行方式直接调用模型（适配手工调整的cmd_cosyvoice.py）
+
+    参数:
+        project_path: 项目路径
+
+    返回:
+        bool: 处理是否成功
+    """
+    print_progress("正在使用命令行方式调用CosyVoice...")
+    
+    # 构建命令 - 直接在cmd中切换目录
+    # 相当于: cd /d "CosyVoiceModel路径" && python_venv\python.exe cmd_cosyvoice.py --cache_dir "cache路径"
+    
+    python_exe = os.path.join("python_venv", "python.exe")
+    cache_dir = os.path.join(project_path, "cache")
+    
+    # 使用Windows的cmd命令来切换目录并执行
+    cmd_command = f'cd CosyVoiceModel && "{python_exe}" cmd_cosyvoice.py --cache_dir "{cache_dir}"'
+    
+    print_progress("开始执行命令行合成...")
+    try:
+        # print_progress(f"执行命令: {cmd_command}")
+
+        # 使用Popen实现实时日志输出
+        process = subprocess.Popen(
+            cmd_command,
+            stdout=subprocess.PIPE,
+            stderr=subprocess.PIPE,
+            text=True,
+            shell=True,
+            bufsize=1,
+            universal_newlines=True
+        )
+        
+        # 实时读取标准输出
+        if process.stdout:
+            for line in iter(process.stdout.readline, ''):
+                if line:
+                    print_progress(line.strip())
+        
+        # 实时读取标准错误
+        if process.stderr:
+            for line in iter(process.stderr.readline, ''):
+                if line:
+                    print_progress(f"[ERROR] {line.strip()}")
+        
+        # 等待进程完成
+        process.wait()
+        
+        if process.returncode == 0:
+            print_progress("命令行合成执行成功")
+            return True
+        else:
+            print_progress(f"命令行合成执行失败，返回码: {process.returncode}")
+            return False
+            
+    except Exception as e:
+        print_progress(f"执行命令行合成时出错: {e}")
+        return False
+
+
+def process_cosy_voice(
+    srt_file, project_path, reference_audio_file, prompt_text, use_cmd=True):
+    """
+    CosyVoice 语音合成处理函数 - 支持API和命令行两种方式
+
+    参数:
+        srt_file: 字幕文件路径
+        project_path: 项目路径
+        reference_audio_file: 参考音频文件路径
+        prompt_text: 提示文本（参考音频对应的文本内容）
+        use_cmd: 是否使用命令行方式，默认为False使用API方式
+        api_url: API服务器地址（仅在use_cmd=False时需要）
+
+    返回:
+        bool: 处理是否成功
+    """
+    # 加载字幕文件
+    try:
+        with open(srt_file, "r", encoding="utf-8") as f:
+            subtitles = json.load(f)
+        print_progress("字幕文件加载成功")
+    except Exception as e:
+        print(f"字幕文件加载错误: {e}")
+        return False
+
+    # 合并字幕，增加文本长度限制
+    print_progress("正在合并字幕文本...")
+    merged_subtitles = merge_subtitles(subtitles)
+
+    # 保存JSON文件
+    merged_subtitle_path = os.path.join(project_path, "cache", "subtitle_merged.json")
+    try:
+        with open(merged_subtitle_path, "w", encoding="utf-8") as f:
+            json.dump(merged_subtitles, f, ensure_ascii=False, indent=4)
+        print_progress("合并字幕保存成功")
+    except Exception as e:
+        print(f"合并字幕保存失败: {e}")
+        return False
+
+    if use_cmd:
+        return process_cosy_voice_cmd(project_path)
+    else:
+        return process_cosy_voice_api(merged_subtitles, project_path, reference_audio_file, prompt_text)
+
+
+def process_cosy_voice_api(merged_subtitles, project_path, reference_audio_file, prompt_text):
+    """
+    CosyVoice 语音合成处理函数 - 使用zero-shot API调用（原API方式）
 
     参数:
         srt_file: 字幕文件路径
@@ -251,29 +359,6 @@ def process_cosy_voice(
         print_progress("参考音频文件验证成功")
     except Exception as e:
         print(f"参考音频文件验证错误: {e}")
-        return False
-
-    # 加载字幕文件
-    try:
-        with open(srt_file, "r", encoding="utf-8") as f:
-            subtitles = json.load(f)
-        print_progress("字幕文件加载成功")
-    except Exception as e:
-        print(f"字幕文件加载错误: {e}")
-        return False
-
-    # 合并字幕，增加文本长度限制
-    print_progress("正在合并字幕文本...")
-    merged_subtitles = merge_subtitles(subtitles)
-
-    # 保存JSON文件
-    merged_subtitle_path = os.path.join(project_path, "cache", "subtitle_merged.json")
-    try:
-        with open(merged_subtitle_path, "w", encoding="utf-8") as f:
-            json.dump(merged_subtitles, f, ensure_ascii=False, indent=4)
-        print_progress("合并字幕保存成功")
-    except Exception as e:
-        print(f"合并字幕保存失败: {e}")
         return False
 
     # 注册zero-shot说话人
@@ -323,14 +408,3 @@ def process_cosy_voice(
     clear_gpu_memory()
     return True
 
-
-# CosyVoice API服务运行命令
-# conda activate CosyVoice
-# python runtime/python/fastapi/server.py --model_dir ../../../pretrained_models/CosyVoice2-0.5B --port 50000
-
-# 更新说明：
-# 1. 将API调用从inference_instruct2改为inference_zero_shot
-# 2. 新增了call_cosyvoice_api方法用于zero-shot语音合成
-# 3. 新增了batch_inference_api方法用于批处理zero-shot语音合成
-# 4. process_cosy_voice函数现在支持传入prompt_text参数
-# 5. 修改了API调用方式，先调用add_zero_shot_spk生成zero_shot_spk_id，然后在调用inference_zero_shot时加上zero_shot_spk_id参数

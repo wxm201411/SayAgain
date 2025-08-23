@@ -51,3 +51,6 @@ pretrained_models/*
 *_pb2.py
 *.tar
 /models
+/CosyVoiceModel
+/cache
+/python_venv
